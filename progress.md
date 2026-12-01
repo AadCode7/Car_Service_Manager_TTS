@@ -3,7 +3,7 @@
 **Project:** Car Service Manager with Voice Agent  
 **Repository:** https://github.com/AadCode7/Car_Service_Manager_TTS  
 **Working branch:** `main`  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-01
 
 ## Project objective and confirmed constraints
 
@@ -22,10 +22,14 @@ The application reads accurate customer, vehicle and service records held by the
 - [x] Added the ASR training package under `training/asr/`.
 - [x] Added a notebook-specific ASR README with Kaggle/Colab instructions.
 - [x] Python syntax compilation passed in GitHub Actions.
-- [ ] Run the smoke test in a CUDA notebook.
-- [ ] Run a short real-data training experiment.
-- [ ] Run full LibriSpeech train/validation/test experiments.
-- [ ] Review measured performance before choosing a larger/next architecture.
+- [x] Run the original randomly initialised Conformer experiment; it made negligible recognition progress and is retained as the from-scratch baseline.
+- [x] Add a separate wav2vec2 transfer-learning baseline and evaluate it on LibriSpeech-derived held-out data.
+- [x] Add automotive recording guidance, prompt bank, metadata template, manifest validation and a conservative adaptation config.
+- [ ] Collect and annotate the first consented automotive English pilot dataset.
+- [ ] Validate the automotive manifests and inspect speaker-level split counts before training.
+- [ ] Run the automotive pipeline smoke test, then a limited adaptation experiment.
+- [ ] Evaluate on the untouched speaker-disjoint automotive test split, including exact-match metrics for critical fields.
+- [ ] Keep the from-scratch ASR research track separate; do not present the pretrained transfer model as the final model trained from random initialisation.
 
 ## Technology and model decisions
 
@@ -33,15 +37,15 @@ The application reads accurate customer, vehicle and service records held by the
 |---|---|---|
 | Frontend/backend/database | Local React + TypeScript, FastAPI, SQLite | Planned |
 | Conversation LLM | Groq API behind a backend adapter | Planned |
-| ASR | Random-initialised English FastConformer-inspired Conformer-CTC | Implemented as first baseline |
-| ASR feature frontend | 16 kHz, 80 log-Mel features, per-utterance CMVN | Implemented |
-| Tokenizer | SentencePiece unigram/BPE; ID 0 reserved for CTC blank | Implemented |
+| ASR research baseline | Random-initialised English FastConformer-inspired Conformer-CTC | Implemented; initial training showed negligible recognition progress |
+| ASR feature frontend | 16 kHz, 80 log-Mel features, per-utterance CMVN | Implemented for the from-scratch Conformer path |
+| Tokenizer | SentencePiece unigram/BPE; ID 0 reserved for CTC blank | Implemented for Conformer; separate 39-symbol character tokenizer for wav2vec2 |
 | Encoder | 8x depthwise-separable convolutional subsampling; 9-frame Conformer kernels; Macaron FFNs; rotary self-attention; GLU/depthwise convolution; PyTorch SDPA | Implemented |
 | Training | CTC loss, SpecAugment, speed perturbation, duration buckets, AdamW, warmup/cosine schedule, AMP, gradient clipping, EMA | Implemented |
-| Evaluation | Validation/test loss, corpus WER/CER, utterance predictions and optional CTC prefix beam search | Implemented |
+| Evaluation | Validation/test loss, corpus WER/CER, utterance predictions and optional CTC prefix beam search | Implemented for both paths; automotive slot exact-match evaluation remains to be added |
 | Charts | Loss, WER/CER, learning rate, epoch time, per-utterance WER distribution and WER vs duration | Implemented |
 | Model storage | Best checkpoint, last/resume checkpoint, tokenizer and model/audio config | Implemented |
-| Temporary inference | API-key-protected FastAPI endpoint; can be exposed through a temporary tunnel | Implemented |
+| Temporary inference | API-key-protected FastAPI endpoint; can be exposed through a temporary tunnel | Implemented in the original ASR path; end-to-end automotive deployment not validated |
 | TTS | Random-initialised English TTS model | Planned after ASR baseline |
 | Vapi | Optional browser-based comparison | Optional |
 
@@ -50,6 +54,26 @@ The application reads accurate customer, vehicle and service records held by the
 The current code is a **research-informed FastConformer-inspired Conformer-CTC baseline**, not a faithful Zipformer/FastConformer reproduction and not a claim of state-of-the-art benchmark performance. It uses recent, practical techniques in a compact implementation suitable for an initial free-notebook experiment. The architecture roadmap documents a Zipformer-style multi-resolution encoder and RNN-T as later research upgrades.
 
 Training from random initialisation is materially harder than using a large pretrained speech foundation model. The initial LibriSpeech read-speech corpus is a baseline; automotive domain accuracy needs additional permissioned English speech and human-corrected transcripts.
+
+## Current measured ASR results and interpretation
+
+### From-scratch Conformer-CTC
+- The original randomly initialised Conformer-CTC implementation remains in the repository.
+- The initial experiment produced near-random recognition (WER/CER approximately 0.98), with the CTC output dominated by blank predictions.
+- This is a failed baseline, not a completed model milestone. Do not spend more time repeating the same training recipe without a concrete architecture/data/optimisation change and a short diagnostic experiment.
+
+### Wav2Vec2 transfer-learning benchmark
+- Added a separate torchaudio Wav2Vec2-base CTC path with a 39-symbol character vocabulary (letters, apostrophe, spaces and digits).
+- The held-out LibriSpeech-derived evaluation reported greedy WER 11.79% / CER 4.93%; beam width 10 reported WER 11.56% / CER 4.70%.
+- These are read-speech development results, not automotive-domain results. The wav2vec2 encoder was pretrained on LibriSpeech audio, so a split derived from train-clean-100 is not a fully independent acoustic test.
+- This path is useful as a practical reference and an automotive adaptation experiment. It does **not** satisfy the documented final requirement that our own ASR/TTS weights be trained from random initialisation. Keep the two research tracks clearly labelled.
+
+### Automotive adaptation preparation
+- Added `training/asr/prepare_automotive.py`, `training/asr/automotive_config.yaml`, recording prompts, metadata template and collection instructions.
+- The manifest builder requires explicit speaker consent and human-verified transcripts, validates audio files and writes speaker-disjoint train/valid/test JSONL manifests.
+- The adaptation path initialises from `artifacts/asr-transfer/best.pt` and writes separately to `artifacts/asr-automotive`; it does not overwrite the Conformer or transfer baseline.
+- The automotive manifest builder and CUDA smoke test have **not yet been run against a real automotive recording collection**. No automotive WER or slot-accuracy claim is available.
+- The complete `artifacts/asr-transfer` experiment backup was committed to GitHub in commit `abfe57a04664bde1d5445e8c423f048d31321b3b`. Large model files are managed with Git LFS; confirm the LFS objects are retrievable before treating GitHub as the only durable backup.
 
 ## ASR files committed
 
@@ -84,6 +108,16 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Progress log
 
+### 2026-12-01 — Transfer benchmark and automotive adaptation preparation
+
+- Added a separate Wav2Vec2-base transfer-learning baseline and evaluated it on LibriSpeech-derived held-out data (greedy WER 11.79%, CER 4.93%; beam-10 WER 11.56%, CER 4.70%). These results are read-speech development metrics, not automotive performance or a fully independent acoustic benchmark.
+- Added automotive speech collection documentation, a 45-prompt recording bank, a metadata template, a manifest validation/splitting script and a conservative transfer-adaptation config.
+- Added checkpoint initialisation to the transfer trainer so automotive adaptation can start from the LibriSpeech transfer checkpoint without overwriting the baseline or resuming its optimiser state.
+- Backed up the complete `artifacts/asr-transfer` directory to GitHub using Git LFS (commit `abfe57a04664bde1d5445e8c423f048d31321b3b`).
+- No automotive recordings have yet been validated and no automotive adaptation run has been completed. The next critical milestone is collecting a small, consented, human-transcribed Indian-English automotive pilot and validating the speaker-disjoint manifests.
+- Reconciled the project status: the Wav2Vec2 path is a transfer-learning reference/benchmark only. The documented final research requirement remains a separately trained, random-initialised ASR and TTS model. The initial random-init Conformer result remains a failed baseline requiring diagnosis, not a completed objective.
+
+
 ### 2026-11-21 — ASR-from-scratch implementation added
 
 - Added a LibriSpeech downloader/extractor and manifest generator for train-clean-100, dev-clean and test-clean.
@@ -99,28 +133,27 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Next implementation and validation checklist
 
-### Immediate: verify the ASR baseline
-- [x] CPU model/data smoke test passed in GitHub Actions after adding the SentencePiece CI dependency.
-- [x] Separated the short two-layer training smoke checkpoint into `artifacts/asr-smoke/` to prevent incompatible checkpoints being resumed as the full model.\n- [ ] Run the smoke test in a Kaggle/Colab CUDA notebook (GitHub validation ran on CPU only).
-- [ ] Prepare a small/short manifest and verify audio feature extraction.
-- [ ] Train for one epoch on a limited sample.
-- [ ] Confirm best.pt, last.pt, tokenizer.model and history.csv are created.
-- [ ] Run held-out validation and inspect WER/CER and a sample of transcripts.
-- [ ] Generate charts and review train/validation loss behaviour.
-- [ ] Start the temporary inference server and verify authenticated upload transcription.
-- [ ] Test the tunnel from the local laptop backend.
+### Immediate next milestone: collect and validate the automotive pilot
+1. Collect 5–10 consenting speakers with approximately 50–100 utterances per speaker as a pilot. This is for pipeline validation, not a production-scale corpus.
+2. Use the prompts in `data/automotive/recording_prompts.csv`, but have speakers deliver them naturally rather than reading every line identically.
+3. Record one utterance per WAV file. Prefer mono PCM WAV at 16 kHz or 48 kHz; include quiet and controlled workshop-noise sessions.
+4. Use fictional names, phone numbers, registration plates and vehicle details. Never put real customer data in this pilot.
+5. Have a human verify every transcript and use one consistent numeric normalisation convention. Keep raw/verbati​m annotations separately if needed.
+6. Fill `data/automotive/metadata_template.csv`. Set `consent=yes` only after the speaker has explicitly consented, and `transcript_verified=yes` only after a human has checked the audio.
+7. Upload the audio and metadata as a private Kaggle Dataset or another access-controlled dataset. Do not commit recordings or metadata containing personal data to GitHub.
+8. Run `training.asr.prepare_automotive`; inspect `summary.json`, rejected rows, speaker counts and durations. Verify that the speaker-disjoint split has enough speakers and representative utterances in every split before training.
+9. Run the documented automotive smoke test (64 train / 32 validation examples). Only after it passes, run a short limited adaptation experiment and inspect transcripts manually.
+10. Evaluate the selected checkpoint once on the untouched automotive test split. Add exact-match scoring for registration plates, phone numbers, mileage, PSI, dates and monetary values before deciding whether the model is usable.
 
-### ASR research improvements after the first baseline
-- [ ] Establish full LibriSpeech 100-hour baseline metrics.
-- [ ] Compare vocab size and BPE versus unigram tokenisation.
-- [ ] Compare SpecAugment settings, speed perturbation and audio normalisation.
-- [ ] Add a text-only n-gram language model trained from licensed text and evaluate rescoring separately.
-- [ ] Reproduce or implement a Zipformer-style multi-resolution encoder from random initialisation.
-- [ ] Add an RNN-T objective for streaming recognition after the CTC baseline is stable.
-- [ ] Add consented company-domain English speech and measure automotive entity/number accuracy.
-- [ ] Add speaker/accent/noise breakdowns and latency profiling.
+### From-scratch ASR research track
+- [ ] Diagnose why the random-init Conformer collapsed to blank outputs before changing the architecture.
+- [ ] Use a small, fixed training/validation subset to test CTC feasibility, target/input length ratios, gradient norms, blank posterior, learning-rate schedule and overfitting.
+- [ ] Compare architecture or objective changes one at a time; do not use pretrained weights in this track.
+- [ ] Establish a clean evaluation corpus that is not acoustically included in pretraining for any external benchmark comparison.
+- [ ] Add a text-only language-model/rescoring experiment only after acoustic recognition is learning reliably.
+- [ ] Research Zipformer-style multi-resolution encoding and RNN-T as later experiments, not as unvalidated replacements.
 
-### Later: car service application and TTS
+### Later: product application and TTS
 - [ ] Build company-data import and local relational database.
 - [ ] Add user-supplied reference value management and deterministic above/below/within comparison.
 - [ ] Add customer/vehicle history, service entitlements, appointments and job cards.
