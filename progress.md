@@ -149,27 +149,7 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ### Deferred: diagnose the from-scratch Conformer CTC collapse
 
-The user chose to move to TTS rather than run the previously prepared Conformer diagnostic. The diagnostic remains available but is not the active milestone.
-
-1. Run the new read-only diagnostic script on the existing LibriSpeech train manifest and the SentencePiece tokenizer.
-2. Inspect CTC feasibility after 8x subsampling, output-frame/target-token ratios, per-example loss, blank argmax fraction, mean blank posterior and gradients reaching the subsampler, Conformer blocks and classifier.
-3. Share the complete diagnostic output before changing model architecture or training hyperparameters.
-4. Based on the evidence, run a controlled small-subset overfit experiment. The model should be able to memorise a tiny fixed subset before attempting another full run.
-5. Only after the tiny-subset experiment learns should we run a short full-data experiment and compare validation WER/CER.
-
-Run in Kaggle from the repository root:
-
-```python
-%cd /kaggle/working/Car_Service_Manager_TTS
-
-!python -m training.asr.diagnose_conformer \
-    --config training/asr/conformer_diagnostic_config.yaml \
-    --batches 3 \
-    --batch-size 2 \
-    --max-samples 64
-```
-
-The diagnostic is read-only: it does not alter checkpoints or train the model. The dedicated config selects the random-initialised Conformer path explicitly, because the main `config.yaml` currently selects the separate Wav2Vec2 transfer baseline.
+The user chose to move to TTS rather than run the previously prepared Conformer diagnostic. The diagnostic remains in the repository but is not an active task. Resume this research track separately after the initial TTS baseline has been evaluated.
 
 ### Deferred: automotive domain adaptation
 
