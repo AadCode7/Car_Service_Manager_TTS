@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import sys
 import urllib.request
 import zipfile
@@ -101,6 +100,20 @@ def main() -> None:
     if all((checkpoint_root / item).is_file() for item in EXPECTED_FILES):
         print(f"English TTS checkpoint is already present: {checkpoint_root}")
         return
+
+    # Accept archives that place fastpitch/ and hifigan/ directly at the root.
+    flat_layout = all((checkpoint_root / item.relative_to("en")).is_file() for item in EXPECTED_FILES)
+    if flat_layout:
+        english_dir = checkpoint_root / "en"
+        english_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("fastpitch", "hifigan"):
+            source = checkpoint_root / name
+            target = english_dir / name
+            if source.is_dir() and not target.exists():
+                source.rename(target)
+        if all((checkpoint_root / item).is_file() for item in EXPECTED_FILES):
+            print(f"English TTS checkpoint is ready: {checkpoint_root}")
+            return
 
     print("Downloading the official AI4Bharat Indian-English checkpoint.")
     print("The archive is approximately 1.5 GB; keep enough Kaggle disk space free.")
