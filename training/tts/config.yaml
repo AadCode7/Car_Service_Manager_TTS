@@ -1,0 +1,32 @@
+# TTS experiment configuration.
+# The first milestone is pretrained inference; no training is started by this file.
+model:
+  provider: AI4Bharat Indic-TTS
+  language: en
+  language_description: Indian-accent English
+  architecture: FastPitch acoustic model + HiFi-GAN vocoder
+  speaker: male
+  sample_rate: 22050
+  checkpoint_archive: https://github.com/AI4Bharat/Indic-TTS/releases/download/v1-checkpoints-release/en.zip
+  checkpoint_root: /kaggle/working/Car_Service_Manager_TTS/artifacts/tts/checkpoints
+  output_dir: /kaggle/working/Car_Service_Manager_TTS/artifacts/tts/generated
+
+voice_target:
+  description: Clear, warm, moderately deep Indian-English male voice; conversational and professional.
+  speaking_rate: natural
+  style: neutral
+  note: The available male speaker is a pretrained speaker identity, not a user-specific voice clone.
+
+fine_tuning:
+  enabled: false
+  status: deferred_until_dataset_is_available
+  acoustic_model_initialization: pretrained_fastpitch_checkpoint
+  vocoder_initialization: pretrained_hifigan_checkpoint
+  speaker_filter: male
+  required_audio_sample_rate: 22050
+  metadata_format: filename|transcript|speaker
+  required_metadata_files:
+    - metadata_train_male.csv
+    - metadata_test_male.csv
+  audio_directory: wavs-22k
+  note: Do not start fine-tuning until a licensed/consented Indian-English male dataset and held-out speaker/session evaluation split are available.
