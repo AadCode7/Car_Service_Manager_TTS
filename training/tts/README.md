@@ -37,7 +37,18 @@ if torch.cuda.is_available():
     print("GPU:", torch.cuda.get_device_name(0))
 ```
 
-Install the official inference dependencies. The upstream requirements include older packages, so install them in a dedicated Kaggle session and inspect any resolver conflict rather than forcing a PyTorch downgrade:
+Check the Python version before installing. The upstream inference requirements contain legacy pins (including `numba==0.56.2`) that are not compatible with every modern Python runtime. Use a Python 3.9 or 3.10 environment for this legacy stack; do not try to force those pins into a Python 3.11/3.12 notebook kernel.
+
+```python
+import sys, torch
+print("Python:", sys.version)
+print("PyTorch:", torch.__version__)
+print("CUDA available:", torch.cuda.is_available())
+```
+
+If the runtime is Python 3.11 or newer, stop here and use a compatible Python 3.9/3.10 GPU environment before continuing. Do not downgrade or replace the notebook's CUDA-enabled PyTorch in-place. This compatibility gate is intentional: the official inference stack is older than the current Kaggle runtime in some notebook images.
+
+In a compatible Python 3.9/3.10 environment, install the official inference dependencies:
 
 ```python
 %cd /kaggle/working
@@ -48,7 +59,7 @@ Install the official inference dependencies. The upstream requirements include o
 !pip install -r requirements-ml.txt -r requirements-utils.txt
 ```
 
-If the install changes the active PyTorch version or reports a CUDA incompatibility, stop and restart the Kaggle session. Do not continue with a broken torch/CUDA environment.
+After installation, re-check `torch.__version__` and `torch.cuda.is_available()`. If the install changes the active PyTorch version or reports a CUDA incompatibility, stop and rebuild the environment rather than proceeding with a broken torch/CUDA setup.
 
 Download the English checkpoint into the project repository's ignored artifacts directory:
 
