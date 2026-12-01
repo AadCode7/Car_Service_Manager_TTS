@@ -1,0 +1,18 @@
+# Fixed evaluation prompts for pretrained and fine-tuned TTS comparisons.
+# Keep this set unchanged when comparing checkpoints.
+
+Hello, welcome to the service centre. How can I help you today?
+Your vehicle is scheduled for its regular service this Friday.
+The recommended tyre pressure is thirty-two PSI for the front tyres and thirty PSI for the rear tyres.
+The current odometer reading is forty-two thousand six hundred and eighty kilometres.
+The registration number is MH fifteen AB four two six eight.
+The engine oil level is below the recommended range. Would you like me to notify the service advisor?
+The next free service is due on the twenty-fourth of December.
+The estimated service cost is eight thousand four hundred and fifty rupees, including applicable taxes.
+The battery voltage is twelve point four volts. The technician will verify it before replacing any parts.
+The customer has requested a brake inspection and a wheel alignment.
+A replacement air filter is recommended, but no work will begin without your approval.
+Your vehicle is a Hyundai Creta SX petrol manual, registered in Maharashtra.
+Please confirm whether the noise occurs while braking, accelerating, or turning.
+I have recorded your request. The service supervisor must approve it before the work order is updated.
+Thank you for visiting our service centre. We will keep you informed about the progress.
