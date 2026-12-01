@@ -25,10 +25,7 @@ The application reads accurate customer, vehicle and service records held by the
 - [x] Run the original randomly initialised Conformer experiment; it made negligible recognition progress and is retained as the from-scratch baseline.
 - [x] Add a separate wav2vec2 transfer-learning baseline and evaluate it on LibriSpeech-derived held-out data.
 - [x] Add automotive recording guidance, prompt bank, metadata template, manifest validation and a conservative adaptation config.
-- [ ] Collect and annotate the first consented automotive English pilot dataset.
-- [ ] Validate the automotive manifests and inspect speaker-level split counts before training.
-- [ ] Run the automotive pipeline smoke test, then a limited adaptation experiment.
-- [ ] Evaluate on the untouched speaker-disjoint automotive test split, including exact-match metrics for critical fields.
+- [ ] Automotive-domain data collection and adaptation are deferred because no suitable recording sources are currently available. Do not block general ASR research on this.
 - [ ] Keep the from-scratch ASR research track separate; do not present the pretrained transfer model as the final model trained from random initialisation.
 
 ## Technology and model decisions
@@ -68,11 +65,11 @@ Training from random initialisation is materially harder than using a large pret
 - These are read-speech development results, not automotive-domain results. The wav2vec2 encoder was pretrained on LibriSpeech audio, so a split derived from train-clean-100 is not a fully independent acoustic test.
 - This path is useful as a practical reference and an automotive adaptation experiment. It does **not** satisfy the documented final requirement that our own ASR/TTS weights be trained from random initialisation. Keep the two research tracks clearly labelled.
 
-### Automotive adaptation preparation
+### Automotive adaptation preparation (deferred)
 - Added `training/asr/prepare_automotive.py`, `training/asr/automotive_config.yaml`, recording prompts, metadata template and collection instructions.
 - The manifest builder requires explicit speaker consent and human-verified transcripts, validates audio files and writes speaker-disjoint train/valid/test JSONL manifests.
 - The adaptation path initialises from `artifacts/asr-transfer/best.pt` and writes separately to `artifacts/asr-automotive`; it does not overwrite the Conformer or transfer baseline.
-- The automotive manifest builder and CUDA smoke test have **not yet been run against a real automotive recording collection**. No automotive WER or slot-accuracy claim is available.
+- The automotive manifest builder and CUDA smoke test have **not yet been run against a real automotive recording collection**. No automotive WER or slot-accuracy claim is available. This work is intentionally parked until suitable licensed/consented recordings become available; it is not the current blocker for the general ASR research track.
 - The complete `artifacts/asr-transfer` experiment backup was committed to GitHub in commit `abfe57a04664bde1d5445e8c423f048d31321b3b`. Large model files are managed with Git LFS; confirm the LFS objects are retrievable before treating GitHub as the only durable backup.
 
 ## ASR files committed
@@ -108,6 +105,15 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Progress log
 
+### 2026-12-01 — Automotive adaptation deferred; scratch ASR diagnostics added
+
+- Parked automotive-domain data collection and adaptation because no usable licensed/consented recording source is currently available. This is a deferred enhancement, not a blocker for the general English ASR research track.
+- Added `training/asr/diagnose_conformer.py`, a read-only diagnostic that reports CTC alignment feasibility after subsampling, target/output ratios, per-example CTC losses, blank prediction/posterior statistics, greedy examples and gradient norms for the subsampler, Conformer stack and classifier.
+- Added `training/asr/conformer_diagnostic_config.yaml` to explicitly select the random-initialised Conformer path and isolate its output directory from the Wav2Vec2 transfer artifacts.
+- The diagnostic has been added to GitHub but has **not yet been executed in Kaggle**. No root cause for the earlier blank-output collapse is claimed yet.
+- Next action: run the diagnostic on the existing LibriSpeech manifest, share its output, then design a tiny fixed-subset overfit experiment. Do not launch another long training run or change the architecture before reviewing the diagnostic evidence.
+
+
 ### 2026-12-01 — Transfer benchmark and automotive adaptation preparation
 
 - Added a separate Wav2Vec2-base transfer-learning baseline and evaluated it on LibriSpeech-derived held-out data (greedy WER 11.79%, CER 4.93%; beam-10 WER 11.56%, CER 4.70%). These results are read-speech development metrics, not automotive performance or a fully independent acoustic benchmark.
@@ -133,25 +139,33 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Next implementation and validation checklist
 
-### Immediate next milestone: collect and validate the automotive pilot
-1. Collect 5–10 consenting speakers with approximately 50–100 utterances per speaker as a pilot. This is for pipeline validation, not a production-scale corpus.
-2. Use the prompts in `data/automotive/recording_prompts.csv`, but have speakers deliver them naturally rather than reading every line identically.
-3. Record one utterance per WAV file. Prefer mono PCM WAV at 16 kHz or 48 kHz; include quiet and controlled workshop-noise sessions.
-4. Use fictional names, phone numbers, registration plates and vehicle details. Never put real customer data in this pilot.
-5. Have a human verify every transcript and use one consistent numeric normalisation convention. Keep raw/verbati​m annotations separately if needed.
-6. Fill `data/automotive/metadata_template.csv`. Set `consent=yes` only after the speaker has explicitly consented, and `transcript_verified=yes` only after a human has checked the audio.
-7. Upload the audio and metadata as a private Kaggle Dataset or another access-controlled dataset. Do not commit recordings or metadata containing personal data to GitHub.
-8. Run `training.asr.prepare_automotive`; inspect `summary.json`, rejected rows, speaker counts and durations. Verify that the speaker-disjoint split has enough speakers and representative utterances in every split before training.
-9. Run the documented automotive smoke test (64 train / 32 validation examples). Only after it passes, run a short limited adaptation experiment and inspect transcripts manually.
-10. Evaluate the selected checkpoint once on the untouched automotive test split. Add exact-match scoring for registration plates, phone numbers, mileage, PSI, dates and monetary values before deciding whether the model is usable.
+### Immediate next milestone: diagnose the from-scratch Conformer CTC collapse
 
-### From-scratch ASR research track
-- [ ] Diagnose why the random-init Conformer collapsed to blank outputs before changing the architecture.
-- [ ] Use a small, fixed training/validation subset to test CTC feasibility, target/input length ratios, gradient norms, blank posterior, learning-rate schedule and overfitting.
-- [ ] Compare architecture or objective changes one at a time; do not use pretrained weights in this track.
-- [ ] Establish a clean evaluation corpus that is not acoustically included in pretraining for any external benchmark comparison.
-- [ ] Add a text-only language-model/rescoring experiment only after acoustic recognition is learning reliably.
-- [ ] Research Zipformer-style multi-resolution encoding and RNN-T as later experiments, not as unvalidated replacements.
+1. Run the new read-only diagnostic script on the existing LibriSpeech train manifest and the SentencePiece tokenizer.
+2. Inspect CTC feasibility after 8x subsampling, output-frame/target-token ratios, per-example loss, blank argmax fraction, mean blank posterior and gradients reaching the subsampler, Conformer blocks and classifier.
+3. Share the complete diagnostic output before changing model architecture or training hyperparameters.
+4. Based on the evidence, run a controlled small-subset overfit experiment. The model should be able to memorise a tiny fixed subset before attempting another full run.
+5. Only after the tiny-subset experiment learns should we run a short full-data experiment and compare validation WER/CER.
+
+Run in Kaggle from the repository root:
+
+```python
+%cd /kaggle/working/Car_Service_Manager_TTS
+
+!python -m training.asr.diagnose_conformer \
+    --config training/asr/conformer_diagnostic_config.yaml \
+    --batches 3 \
+    --batch-size 2 \
+    --max-samples 64
+```
+
+The diagnostic is read-only: it does not alter checkpoints or train the model. The dedicated config selects the random-initialised Conformer path explicitly, because the main `config.yaml` currently selects the separate Wav2Vec2 transfer baseline.
+
+### Deferred: automotive domain adaptation
+
+- [ ] Collect a licensed/consented Indian-English automotive dataset when a viable source becomes available.
+- [ ] Validate speaker-disjoint manifests and run the automotive adaptation smoke test.
+- [ ] Evaluate critical-field exact match (registration numbers, mileage, PSI, dates and amounts) on a held-out speaker split.
 
 ### Later: product application and TTS
 - [ ] Build company-data import and local relational database.
