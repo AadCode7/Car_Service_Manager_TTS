@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import urllib.request
 import zipfile
@@ -121,6 +120,16 @@ def main() -> None:
 
     print(f"Extracting to: {checkpoint_root}")
     safe_extract(archive, checkpoint_root)
+
+    # Normalise archives that contain fastpitch/ and hifigan/ without an en/ prefix.
+    english_dir = checkpoint_root / "en"
+    if not english_dir.exists() and (checkpoint_root / "fastpitch").is_dir():
+        english_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("fastpitch", "hifigan"):
+            source = checkpoint_root / name
+            target = english_dir / name
+            if source.is_dir() and not target.exists():
+                source.rename(target)
 
     missing = [str(item) for item in EXPECTED_FILES if not (checkpoint_root / item).is_file()]
     if missing:
