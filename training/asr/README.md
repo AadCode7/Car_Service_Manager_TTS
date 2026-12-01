@@ -67,6 +67,27 @@ Run a short transfer-learning smoke experiment first. It downloads the same pret
 
 This is a pipeline check, not a meaningful WER benchmark. The older `python -m training.asr.smoke_test` command tests the Conformer baseline, not the transfer-learning backend.
 
+## 5A. Diagnose the random-initialised Conformer baseline
+
+The main `config.yaml` currently selects the separate Wav2Vec2 transfer path. Use the dedicated `conformer_diagnostic_config.yaml` when inspecting the original from-scratch model so the two experiments and their artifacts stay separate.
+
+The diagnostic is read-only and does not update model weights or checkpoints:
+
+    !python -m training.asr.diagnose_conformer \
+        --config training/asr/conformer_diagnostic_config.yaml \
+        --batches 3 \
+        --batch-size 2 \
+        --max-samples 64
+
+It reports:
+- CTC minimum-frame feasibility after the model's 8x time subsampling, including repeated adjacent target tokens.
+- Output-frame to target-token ratios and per-utterance CTC losses.
+- Fraction of valid output frames whose top prediction is blank, mean blank posterior and mean maximum class posterior.
+- Gradient norms in the subsampling frontend, Conformer stack and CTC classifier.
+- Greedy hypotheses alongside reference transcripts.
+
+Run this before changing the model or starting another long training job. Share the full output so the next experiment can target the measured failure mode. The diagnostic requires the existing LibriSpeech train manifest and `artifacts/asr/tokenizer.model`.
+
 ## 5. Train with pretrained wav2vec 2.0
 
     !python -m training.asr.train
