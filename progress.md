@@ -43,7 +43,7 @@ The application reads accurate customer, vehicle and service records held by the
 | Charts | Loss, WER/CER, learning rate, epoch time, per-utterance WER distribution and WER vs duration | Implemented |
 | Model storage | Best checkpoint, last/resume checkpoint, tokenizer and model/audio config | Implemented |
 | Temporary inference | API-key-protected FastAPI endpoint; can be exposed through a temporary tunnel | Implemented in the original ASR path; end-to-end automotive deployment not validated |
-| TTS | Random-initialised English TTS model | Planned after ASR baseline |
+| TTS | AI4Bharat Indic-TTS English: pretrained FastPitch + HiFi-GAN, male speaker | Initial inference setup committed; Kaggle validation pending |
 | Vapi | Optional browser-based comparison | Optional |
 
 ### Research positioning
@@ -139,7 +139,17 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Next implementation and validation checklist
 
-### Immediate next milestone: diagnose the from-scratch Conformer CTC collapse
+### Immediate next milestone: validate the pretrained Indian-English TTS baseline
+
+1. Run the Kaggle setup in `training/tts/README.md` with Internet enabled and a GPU accelerator.
+2. Download and validate the official English checkpoint using `training/tts/download_checkpoint.py`.
+3. Generate and listen to the fixed car-service prompts using `training/tts/synthesize.py`.
+4. Record pronunciation, naturalness, accent suitability, number/date/currency accuracy, artefacts and generation speed.
+5. Decide whether fine-tuning is needed. Do not start it until a licensed/consented Indian-English male dataset and held-out speaker/session evaluation split are available.
+
+### Deferred: diagnose the from-scratch Conformer CTC collapse
+
+The user chose to move to TTS rather than run the previously prepared Conformer diagnostic. The diagnostic remains available but is not the active milestone.
 
 1. Run the new read-only diagnostic script on the existing LibriSpeech train manifest and the SentencePiece tokenizer.
 2. Inspect CTC feasibility after 8x subsampling, output-frame/target-token ratios, per-example loss, blank argmax fraction, mean blank posterior and gradients reaching the subsampler, Conformer blocks and classifier.
@@ -167,12 +177,14 @@ The diagnostic is read-only: it does not alter checkpoints or train the model. T
 - [ ] Validate speaker-disjoint manifests and run the automotive adaptation smoke test.
 - [ ] Evaluate critical-field exact match (registration numbers, mileage, PSI, dates and amounts) on a held-out speaker split.
 
-### Later: product application and TTS
+### Later: product application and TTS integration
 - [ ] Build company-data import and local relational database.
 - [ ] Add user-supplied reference value management and deterministic above/below/within comparison.
 - [ ] Add customer/vehicle history, service entitlements, appointments and job cards.
 - [ ] Add AI-generated structured request form with transcript evidence and supervisor approval.
-- [ ] Train a separate English TTS model from random initialisation.
+- [ ] Evaluate the AI4Bharat Indian-English male pretrained TTS baseline in Kaggle.
+- [ ] Select and validate a licensed/consented Indian-English male TTS dataset before transfer fine-tuning.
+- [ ] Keep the from-scratch TTS research objective separate from the pretrained transfer-learning baseline.
 - [ ] Integrate the custom ASR/TTS endpoints with the local voice console.
 - [ ] Compare our own voice pipeline with Vapi on matched test conversations.
 
@@ -196,3 +208,15 @@ The diagnostic is read-only: it does not alter checkpoints or train the model. T
 5. Update this file after each meaningful milestone.
 6. Never commit real customer data, recordings, secrets, model weights or downloaded datasets.
 7. Do not mark a task complete unless it has actually been implemented and checked.
+
+
+### 2026-12-01 — Pretrained Indian-English TTS setup added
+
+- Added a separate `training/tts/` pipeline based on the official AI4Bharat Indic-TTS English checkpoint (FastPitch acoustic model + HiFi-GAN vocoder).
+- Selected the pretrained male speaker for the requested Indian-English voice target. This is a pretrained speaker identity, not a custom voice clone.
+- Added a checkpoint downloader with archive extraction safety checks and expected-file validation. Model weights remain outside Git in the ignored artifacts directory.
+- Added a synthesis CLI that loads the pretrained checkpoints and writes 22.05 kHz WAV output.
+- Added a fixed car-service evaluation prompt set covering greetings, vehicle models, registration numbers, mileage, PSI, dates, rupee amounts, and service requests.
+- Added Kaggle setup, dependency guidance, listening evaluation criteria, checkpoint/licensing cautions, and the upstream fine-tuning dataset format in `training/tts/README.md`.
+- Fine-tuning is intentionally deferred until a suitable licensed/consented Indian-English male dataset and speaker/session-disjoint evaluation split are available. The upstream training script is not launched by this change.
+- No model download, inference, audio-quality evaluation, or fine-tuning has been run in this commit. The next step is to execute Stage 1 in Kaggle and review the generated WAV before proceeding.
