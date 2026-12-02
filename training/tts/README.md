@@ -37,29 +37,22 @@ if torch.cuda.is_available():
     print("GPU:", torch.cuda.get_device_name(0))
 ```
 
-Check the Python version before installing. The upstream inference requirements contain legacy pins (including `numba==0.56.2`) that are not compatible with every modern Python runtime. Use a Python 3.9 or 3.10 environment for this legacy stack; do not try to force those pins into a Python 3.11/3.12 notebook kernel.
+### Runtime compatibility: validated Kaggle setup
 
-```python
-import sys, torch
-print("Python:", sys.version)
-print("PyTorch:", torch.__version__)
-print("CUDA available:", torch.cuda.is_available())
-```
+The original upstream `requirements-ml.txt` is a legacy environment specification. Its `numba==0.56.2` pin and legacy `TTS` package do not work in the Python 3.13 Kaggle runtime used for this project. Do **not** install the upstream requirements files unchanged, and do not downgrade or replace the notebook's CUDA-enabled PyTorch in-place.
 
-If the runtime is Python 3.11 or newer, stop here and use a compatible Python 3.9/3.10 GPU environment before continuing. Do not downgrade or replace the notebook's CUDA-enabled PyTorch in-place. This compatibility gate is intentional: the official inference stack is older than the current Kaggle runtime in some notebook images.
+The following combination has been verified to import Coqui's Synthesizer and load the AI4Bharat English checkpoint in Kaggle:
 
-In a compatible Python 3.9/3.10 environment, install the official inference dependencies:
+- Python 3.13.16
+- PyTorch 2.11.0+cu130, CUDA 13.0, Tesla T4
+- `coqui-tts==0.27.4`
+- `transformers==4.57.6`
 
-```python
-%cd /kaggle/working
-!git clone --depth 1 https://github.com/AI4Bharat/Indic-TTS.git
-%cd /kaggle/working/Indic-TTS/inference
-!sudo apt-get update -qq
-!sudo apt-get install -y -qq libsndfile1-dev ffmpeg enchant
-!pip install -r requirements-ml.txt -r requirements-utils.txt
-```
+Transformers 5.x caused an import error because Coqui TTS 0.27.4 expects `isin_mps_friendly`, which was removed from the newer Transformers API. Pinning Transformers to 4.57.6 resolved that import issue in this runtime.
 
-After installation, re-check `torch.__version__` and `torch.cuda.is_available()`. If the install changes the active PyTorch version or reports a CUDA incompatibility, stop and rebuild the environment rather than proceeding with a broken torch/CUDA setup.
+If recreating the environment, inspect the current torch/CUDA versions first and use pip's `--dry-run` before installing anything that could replace PyTorch, NumPy or CUDA-related packages. Do not rerun dependency installation if the validated environment is already working.
+
+The direct checkpoint smoke test has now succeeded in Kaggle. The Synthesizer loaded the English model and generated a WAV at 22.05 kHz. The full upstream Indic-TTS requirements are not needed for this direct FastPitch checkpoint smoke test.
 
 Download the English checkpoint into the project repository's ignored artifacts directory:
 
@@ -92,6 +85,14 @@ display(Audio("/kaggle/working/Car_Service_Manager_TTS/artifacts/tts/generated/f
 
 Then synthesize the fixed prompt set in `evaluation_prompts.txt`. Pay particular attention to Indian names, registration numbers, vehicle brands/models, mileage, PSI, dates, rupee amounts and abbreviations. Keep the exact text and compare the same prompts for every checkpoint.
 
+## Current validation status (2026-12-02)
+
+The checkpoint download, FastPitch configuration patch, model loading and initial WAV generation have been completed successfully in Kaggle. The tested runtime was Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0, Coqui TTS 0.27.4 and Transformers 4.57.6.
+
+The first male-speaker sample was 6.6 seconds long. Listening feedback identified slow delivery and flat, monotonous pitch with little emphasis. The checkpoint is therefore a working inference baseline, not yet an acceptable conversational voice.
+
+The loaded model is a `ForwardTTS` model with `use_pitch=True`, `use_energy=False` and `length_scale=1.0`. Changing `length_scale` affects predicted duration/speaking rate; it should not be treated as a fix for expressive intonation. Prosody analysis and a data-backed fine-tuning decision are the next steps. Fine-tuning has not started.
+
 ## Stage 2: evaluate before fine-tuning
 
 Record a baseline judgement for:
@@ -102,7 +103,7 @@ Record a baseline judgement for:
 - Audio artefacts, pauses and clipping.
 - Generation time and real-time factor.
 
-Do not fine-tune simply because a pretrained model exists. First establish whether the baseline already meets the voice requirement and identify specific pronunciation or prosody failures.
+Do not fine-tune simply because a pretrained model exists. The initial listening check has already identified a prosody shortfall. Next quantify pitch range and variation, compare against natural Indian-English male reference speech when available, and identify pronunciation failures separately. Keep the original checkpoint unchanged as the baseline.
 
 ## Stage 3: transfer learning (requires a suitable dataset)
 
@@ -135,4 +136,4 @@ When a suitable dataset is selected, we will add a dataset validator and a conse
 - Do not commit checkpoint ZIPs, extracted weights, generated customer recordings, or real customer audio.
 - Keep this TTS experiment isolated from `training/asr/`.
 - The pretrained model is a baseline; it does not meet a from-scratch TTS research objective.
-- No TTS inference or fine-tuning run has been validated by this repository change. Run Stage 1 in Kaggle and share the first audio/output before deciding on fine-tuning.
+- Kaggle inference has been validated; the generated voice still has a prosody/naturalness shortfall. Fine-tuning has not been run.
