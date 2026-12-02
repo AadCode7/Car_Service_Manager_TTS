@@ -43,7 +43,7 @@ The application reads accurate customer, vehicle and service records held by the
 | Charts | Loss, WER/CER, learning rate, epoch time, per-utterance WER distribution and WER vs duration | Implemented |
 | Model storage | Best checkpoint, last/resume checkpoint, tokenizer and model/audio config | Implemented |
 | Temporary inference | API-key-protected FastAPI endpoint; can be exposed through a temporary tunnel | Implemented in the original ASR path; end-to-end automotive deployment not validated |
-| TTS | AI4Bharat Indic-TTS English: pretrained FastPitch + HiFi-GAN, male speaker | Initial inference setup committed; Kaggle validation pending |
+| TTS | AI4Bharat Indic-TTS English: pretrained FastPitch + HiFi-GAN, male speaker | Checkpoint loading and WAV generation validated on Kaggle; subjective prosody quality is below target |
 | Vapi | Optional browser-based comparison | Optional |
 
 ### Research positioning
@@ -200,3 +200,14 @@ The user chose to move to TTS rather than run the previously prepared Conformer 
 - Added Kaggle setup, dependency guidance, listening evaluation criteria, checkpoint/licensing cautions, and the upstream fine-tuning dataset format in `training/tts/README.md`.
 - Fine-tuning is intentionally deferred until a suitable licensed/consented Indian-English male dataset and speaker/session-disjoint evaluation split are available. The upstream training script is not launched by this change.
 - No model download, inference, audio-quality evaluation, or fine-tuning has been run in this commit. The next step is to execute Stage 1 in Kaggle and review the generated WAV before proceeding.
+
+
+### 2026-12-02 — Pretrained TTS inference validated; prosody issue identified
+
+- Downloaded and verified the official AI4Bharat Indic-TTS English checkpoint in Kaggle. Required FastPitch and HiFi-GAN checkpoint files were present.
+- Successfully loaded the pretrained English FastPitch + HiFi-GAN model on a Tesla T4 and generated a 22.05 kHz WAV using the male speaker. The first test sentence generated 6.6 seconds of audio.
+- The validated Kaggle runtime was Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0, Coqui TTS 0.27.4 and Transformers 4.57.6. The Coqui Synthesizer import and model load succeeded after pinning Transformers to 4.57.6. Do not reinstall the upstream legacy requirements or change the working PyTorch/CUDA stack blindly.
+- User listening feedback: speech is too slow and sounds robotic, with flat/monotonous pitch and little emphasis. This is a subjective listening assessment, not an objective benchmark.
+- Inspected the loaded `ForwardTTS` model. Its `length_scale` is 1.0, `use_pitch=True`, and `use_energy=False`. Duration scaling can adjust speaking rate but cannot independently supply expressive intonation.
+- No fine-tuning has started. No model weights, checkpoint archive, generated audio, or customer recordings were added to Git.
+- Next: add a reproducible pitch/prosody analysis step, then decide on a suitable licensed/consented Indian-English male speech corpus and fine-tuning plan. Keep the original checkpoint unchanged as the baseline.
