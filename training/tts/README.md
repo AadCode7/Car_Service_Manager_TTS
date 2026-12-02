@@ -93,6 +93,35 @@ The first male-speaker sample was 6.6 seconds long. Listening feedback identifie
 
 The loaded model is a `ForwardTTS` model with `use_pitch=True`, `use_energy=False` and `length_scale=1.0`. Changing `length_scale` affects predicted duration/speaking rate; it should not be treated as a fix for expressive intonation. Prosody analysis and a data-backed fine-tuning decision are the next steps. Fine-tuning has not started.
 
+### Step 1: quantify the generated pitch contour
+
+The first listening evaluation identified flat, monotonous pitch and weak emphasis. Run the committed analysis utility against the WAV already generated in Kaggle:
+
+```python
+%cd /kaggle/working/Car_Service_Manager_TTS
+!python training/tts/analyze_prosody.py \
+  --audio artifacts/tts/first_male_sample.wav \
+  --output-dir artifacts/tts/prosody
+```
+
+If the notebook reports that `librosa` or `matplotlib` is missing, install only the missing package in the active environment. Do not reinstall Coqui TTS or replace PyTorch.
+
+The script writes:
+- `generated_metrics.json`: duration, voiced-frame ratio, median F0, F0 10th/90th percentiles and pitch span in semitones.
+- `generated_pitch.csv`: frame-level F0 and voicing estimates.
+- `generated_pitch.png`: visual pitch contour.
+
+For a meaningful comparison, also provide a short, naturally spoken Indian-English male reference recording (ideally 10–30 seconds, clean speech, no music, licensed/consented for this analysis). Upload it to the Kaggle working directory and run:
+
+```python
+!python training/tts/analyze_prosody.py \
+  --audio artifacts/tts/first_male_sample.wav \
+  --reference-audio /kaggle/working/natural_reference.wav \
+  --output-dir artifacts/tts/prosody_comparison
+```
+
+The pitch statistics are descriptive, not a naturalness score. Different speakers and sentence content naturally have different F0 ranges. Compare similar sentence types and listen to both recordings; do not force the generated voice to match a reference speaker's exact pitch.
+
 ## Stage 2: evaluate before fine-tuning
 
 Record a baseline judgement for:
@@ -130,6 +159,7 @@ When a suitable dataset is selected, we will add a dataset validator and a conse
 - `download_checkpoint.py`: downloads and safely extracts the official English archive.
 - `synthesize.py`: loads the English FastPitch + HiFi-GAN checkpoint and writes a WAV.
 - `evaluation_prompts.txt`: fixed car-service prompt set for repeatable listening comparisons.
+- `analyze_prosody.py`: F0/pitch-contour analysis for generated audio, with optional natural-reference comparison.
 
 ## Important
 
