@@ -3,7 +3,7 @@
 **Project:** Car Service Manager with Voice Agent  
 **Repository:** https://github.com/AadCode7/Car_Service_Manager_TTS  
 **Working branch:** `main`  
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ## Project objective and confirmed constraints
 
@@ -139,13 +139,13 @@ Run from the repository root in Kaggle or Colab with GPU enabled:
 
 ## Next implementation and validation checklist
 
-### Immediate next milestone: validate the pretrained Indian-English TTS baseline
+### Immediate next milestone: quantify and diagnose TTS prosody
 
-1. Run the Kaggle setup in `training/tts/README.md` with Internet enabled and a GPU accelerator.
-2. Download and validate the official English checkpoint using `training/tts/download_checkpoint.py`.
-3. Generate and listen to the fixed car-service prompts using `training/tts/synthesize.py`.
-4. Record pronunciation, naturalness, accent suitability, number/date/currency accuracy, artefacts and generation speed.
-5. Decide whether fine-tuning is needed. Do not start it until a licensed/consented Indian-English male dataset and held-out speaker/session evaluation split are available.
+1. Run `training/tts/analyze_prosody.py` on the generated male-speaker WAV in Kaggle.
+2. Inspect the F0 contour, voiced-frame ratio, median pitch and 10th-to-90th percentile pitch span.
+3. If possible, compare against a clean, naturally spoken Indian-English male reference recording with appropriate permission.
+4. Review pitch statistics alongside listening; F0 range alone is not a naturalness metric.
+5. Only then decide whether the pretrained checkpoint needs prosody-focused fine-tuning or whether a different pretrained architecture is a better starting point. Do not fine-tune until a suitable licensed/consented corpus and evaluation split are available.
 
 ### Deferred: diagnose the from-scratch Conformer CTC collapse
 
@@ -211,3 +211,12 @@ The user chose to move to TTS rather than run the previously prepared Conformer 
 - Inspected the loaded `ForwardTTS` model. Its `length_scale` is 1.0, `use_pitch=True`, and `use_energy=False`. Duration scaling can adjust speaking rate but cannot independently supply expressive intonation.
 - No fine-tuning has started. No model weights, checkpoint archive, generated audio, or customer recordings were added to Git.
 - Next: add a reproducible pitch/prosody analysis step, then decide on a suitable licensed/consented Indian-English male speech corpus and fine-tuning plan. Keep the original checkpoint unchanged as the baseline.
+
+
+### 2026-12-02 — Pitch/prosody analysis utility added
+
+- Added `training/tts/analyze_prosody.py` to estimate voiced fundamental frequency with librosa pYIN and export JSON metrics, frame-level CSV and a pitch-contour plot.
+- Added optional natural-reference analysis so generated and reference speech can be inspected side by side. The comparison is descriptive only; it is not an automated naturalness score.
+- Updated the TTS README with Kaggle commands and interpretation cautions.
+- The analysis script has been committed but has not yet been executed in the user's Kaggle runtime. No analysis results are claimed.
+- Next action: run it against the existing `artifacts/tts/first_male_sample.wav` and share the metrics and plot. A clean, consented natural Indian-English male reference recording would improve the comparison.
